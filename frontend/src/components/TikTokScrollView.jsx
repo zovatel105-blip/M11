@@ -1632,7 +1632,18 @@ const TikTokScrollView = ({
           scrollPaddingTop: '0px',
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
-          overscrollBehavior: 'none'
+          overscrollBehavior: 'contain',
+          // Critical mobile optimizations
+          touchAction: 'pan-y',
+          WebkitTouchCallout: 'none',
+          WebkitUserSelect: 'none',
+          userSelect: 'none',
+          // GPU acceleration
+          willChange: 'scroll-position',
+          transform: 'translateZ(0)',
+          WebkitTransform: 'translateZ(0)',
+          // Prevent momentum issues
+          scrollBehavior: 'smooth'
         }}
       >
         {preloadedPolls.map((poll, index) => (
