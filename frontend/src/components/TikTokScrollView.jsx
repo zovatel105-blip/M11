@@ -1770,6 +1770,12 @@ const TikTokScrollView = ({
           contain: layout style paint;
           -webkit-overflow-scrolling: touch;
           scroll-behavior: smooth;
+          /* Critical: Enable momentum scrolling on iOS */
+          -webkit-overflow-scrolling: touch !important;
+          /* Prevent pull-to-refresh */
+          overscroll-behavior-y: contain;
+          /* Smooth deceleration */
+          scroll-snap-type: y mandatory;
         }
 
         /* Enhanced mobile viewport handling */
@@ -1786,12 +1792,44 @@ const TikTokScrollView = ({
             transform: translateZ(0);
           }
           
-          /* Mobile scroll optimizations */
+          /* Mobile scroll optimizations - CRITICAL FOR TIKTOK FEEL */
           .overflow-y-scroll {
+            -webkit-overflow-scrolling: touch !important;
+            scroll-snap-type: y mandatory !important;
+            scroll-snap-stop: always !important;
+            overscroll-behavior-y: contain !important;
+            /* Prevent rubber banding */
+            overscroll-behavior: contain;
+            /* Enable hardware acceleration */
+            transform: translate3d(0, 0, 0);
+            -webkit-transform: translate3d(0, 0, 0);
+            /* Smooth momentum */
+            scroll-behavior: smooth;
+            /* Prevent scroll chaining */
+            overscroll-behavior-x: none;
+          }
+          
+          /* Ensure snap points are respected */
+          .snap-start {
+            scroll-snap-align: start !important;
+            scroll-snap-stop: always !important;
+          }
+          
+          /* Fix iOS Safari scroll issues */
+          html, body {
+            position: fixed;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
             -webkit-overflow-scrolling: touch;
-            scroll-snap-type: y mandatory;
-            scroll-snap-stop: always;
-            overscroll-behavior-y: contain;
+          }
+          
+          /* Allow scrolling only in container */
+          #root {
+            position: fixed;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
           }
         }
 
