@@ -4966,12 +4966,44 @@ async def upload_file(
         
         # Get dimensions/duration based on file type
         width = height = duration = thumbnail_url = None
+        optimized_url = None
+        
         if file_type == FileType.IMAGE:
             width, height = await get_image_dimensions(file_path)
         elif file_type == FileType.VIDEO:
             width, height, duration = await get_video_info(file_path)
+            
             # Generate thumbnail URL for videos
             thumbnail_url = get_video_thumbnail_url(str(file_path), upload_type)
+            
+            # Optimize video for web delivery
+            print(f"🎬 Optimizing video: {file.filename}")
+            optimized_path = await optimize_video(file_path)
+            
+            if optimized_path and optimized_path.exists():
+                # Update file_path and public_url to point to optimized version
+                optimized_name = optimized_path.name
+                
+                # Create public URL for optimized video
+                category_map = {
+                    UploadType.AVATAR: "avatars",
+                    UploadType.POLL_OPTION: "poll_options",
+                    UploadType.POLL_BACKGROUND: "poll_backgrounds",
+                    UploadType.GENERAL: "general"
+                }
+                category = category_map.get(upload_type, "general")
+                optimized_url = f"/api/uploads/{category}/{optimized_name}"
+                
+                # Update file_size to optimized size
+                file_size = optimized_path.stat().st_size
+                
+                # Use optimized file as the primary file
+                file_path = optimized_path
+                public_url = optimized_url
+                
+                print(f"✅ Using optimized video: {optimized_name}")
+            else:
+                print(f"⚠️ Optimization failed, using original video")
         
         # Create database record
         uploaded_file = UploadedFile(
