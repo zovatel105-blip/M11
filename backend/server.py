@@ -4785,6 +4785,95 @@ def get_video_thumbnail_url(file_path: str, upload_type: UploadType = UploadType
         print(f"Error generating thumbnail URL: {e}")
         return None
 
+async def optimize_video(input_path: Path, output_path: Path = None) -> Optional[Path]:
+    """
+    Optimize video for web delivery using FFmpeg
+    - Compress with H.264 codec for better compatibility
+    - Reduce file size while maintaining quality
+    - Convert to MP4 container for streaming
+    - Normalize audio to AAC codec
+    """
+    try:
+        if output_path is None:
+            # Create optimized filename
+            output_path = input_path.parent / f"{input_path.stem}_optimized{input_path.suffix}"
+        
+        # Check if file already optimized (avoid re-processing)
+        if output_path.exists():
+            print(f"✅ Optimized video already exists: {output_path}")
+            return output_path
+        
+        print(f"🎬 Starting video optimization: {input_path.name}")
+        
+        # FFmpeg optimization command
+        # -c:v libx264: H.264 video codec (best compatibility)
+        # -preset medium: Balance between speed and compression
+        # -crf 23: Constant Rate Factor (18-28 range, 23 is good quality)
+        # -maxrate 2M: Maximum bitrate 2 Mbps
+        # -bufsize 4M: Buffer size for rate control
+        # -vf scale: Limit to max 1080p height, maintain aspect ratio
+        # -c:a aac: AAC audio codec
+        # -b:a 128k: Audio bitrate 128 kbps
+        # -movflags +faststart: Enable progressive download (streaming)
+        # -y: Overwrite output file if exists
+        
+        cmd = [
+            'ffmpeg',
+            '-i', str(input_path),
+            '-c:v', 'libx264',          # Video codec H.264
+            '-preset', 'medium',         # Encoding speed/compression balance
+            '-crf', '23',                # Quality level (lower = better, 18-28 range)
+            '-maxrate', '2M',            # Max bitrate 2 Mbps
+            '-bufsize', '4M',            # Buffer size
+            '-vf', 'scale=-2:min(1080\\,ih)',  # Max 1080p height, maintain aspect
+            '-c:a', 'aac',               # Audio codec AAC
+            '-b:a', '128k',              # Audio bitrate
+            '-movflags', '+faststart',   # Enable progressive download
+            '-y',                        # Overwrite if exists
+            str(output_path)
+        ]
+        
+        # Run FFmpeg with timeout
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE
+        )
+        
+        try:
+            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=120.0)  # 2 min timeout
+            
+            if process.returncode != 0:
+                error_msg = stderr.decode('utf-8', errors='ignore')
+                print(f"⚠️ FFmpeg optimization failed: {error_msg}")
+                return None
+            
+            # Check if output file was created and has reasonable size
+            if output_path.exists() and output_path.stat().st_size > 0:
+                original_size = input_path.stat().st_size
+                optimized_size = output_path.stat().st_size
+                reduction_percent = ((original_size - optimized_size) / original_size) * 100
+                
+                print(f"✅ Video optimized successfully:")
+                print(f"   Original: {original_size / 1024 / 1024:.2f} MB")
+                print(f"   Optimized: {optimized_size / 1024 / 1024:.2f} MB")
+                print(f"   Reduction: {reduction_percent:.1f}%")
+                
+                return output_path
+            else:
+                print(f"⚠️ Optimized video file not created or empty")
+                return None
+                
+        except asyncio.TimeoutError:
+            process.kill()
+            await process.wait()
+            print(f"⚠️ Video optimization timeout (>2 minutes)")
+            return None
+            
+    except Exception as e:
+        print(f"❌ Error optimizing video: {e}")
+        return None
+
 async def save_upload_file(file: UploadFile, file_path: Path) -> int:
     """Save uploaded file to disk and return file size"""
     file_size = 0
